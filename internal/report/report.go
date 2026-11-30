@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 	"time"
 	"unicode"
 
@@ -93,18 +92,106 @@ func writeCSV(w io.Writer, rows []Row) error {
 	return cw.Error()
 }
 
+// columnGap is the space between table columns. It matches the padding
+// text/tabwriter used to add on top of the widest cell.
+const columnGap = 2
+
+type tableRow struct {
+	cols [5]string
+	text string
+}
+
 func writeTable(w io.Writer, rows []Row) error {
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "AGE\tDATE\tAUTHOR\tTAG\tLOCATION\tTEXT")
+	recs := make([]tableRow, 0, len(rows)+1)
+	recs = append(recs, tableRow{
+		cols: [5]string{"AGE", "DATE", "AUTHOR", "TAG", "LOCATION"},
+		text: "TEXT",
+	})
 	for _, r := range rows {
 		tag := r.Tag
 		if r.Owner != "" {
 			tag += "(" + r.Owner + ")"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s:%d\t%s\n",
-			age.Human(r.Age), r.Date, cell(r.Author), cell(tag), cell(r.File), r.Line, cell(r.Text))
+		recs = append(recs, tableRow{
+			cols: [5]string{
+				age.Human(r.Age),
+				r.Date,
+				cell(r.Author),
+				cell(tag),
+				fmt.Sprintf("%s:%d", cell(r.File), r.Line),
+			},
+			text: cell(r.Text),
+		})
 	}
-	return tw.Flush()
+	// text/tabwriter counts runes and treats every rune as one column, so a
+	// wide character shifts the rest of the row right and a combining mark
+	// shifts it left. Pad by display columns instead.
+	var widths [5]int
+	for _, rec := range recs {
+		for i, c := range rec.cols {
+			widths[i] = max(widths[i], displayWidth(c)+columnGap)
+		}
+	}
+	var line strings.Builder
+	for _, rec := range recs {
+		line.Reset()
+		for i, c := range rec.cols {
+			line.WriteString(c)
+			if n := widths[i] - displayWidth(c); n > 0 {
+				line.WriteString(strings.Repeat(" ", n))
+			}
+		}
+		line.WriteString(rec.text)
+		line.WriteByte('\n')
+		if _, err := io.WriteString(w, line.String()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// displayWidth is the number of terminal columns s occupies: most runes are
+// one, East Asian wide and fullwidth runes are two, and combining marks and
+// format characters are zero.
+func displayWidth(s string) int {
+	w := 0
+	for _, r := range s {
+		w += runeWidth(r)
+	}
+	return w
+}
+
+func runeWidth(r rune) int {
+	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) || unicode.Is(unicode.Cf, r) {
+		return 0
+	}
+	if isWide(r) {
+		return 2
+	}
+	return 1
+}
+
+// isWide reports whether r has East Asian width Wide or Fullwidth.
+func isWide(r rune) bool {
+	switch {
+	case r >= 0x1100 && r <= 0x115F,
+		r == 0x2329 || r == 0x232A,
+		r >= 0x2E80 && r <= 0x303E,
+		r >= 0x3040 && r <= 0x3247,
+		r >= 0x3250 && r <= 0x4DBF,
+		r >= 0x4E00 && r <= 0xA4CF,
+		r >= 0xA960 && r <= 0xA97C,
+		r >= 0xAC00 && r <= 0xD7A3,
+		r >= 0xF900 && r <= 0xFAFF,
+		r >= 0xFE10 && r <= 0xFE19,
+		r >= 0xFE30 && r <= 0xFE6F,
+		r >= 0xFF01 && r <= 0xFF60,
+		r >= 0xFFE0 && r <= 0xFFE6,
+		r >= 0x20000 && r <= 0x3FFFD:
+		return true
+	default:
+		return false
+	}
 }
 
 // cell keeps tabs, newlines and other control characters in a value from
