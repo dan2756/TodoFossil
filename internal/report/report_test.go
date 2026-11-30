@@ -107,6 +107,42 @@ today   2026-04-05  Not Committed Yet  FIXME      b c.txt:1     leading space
 	}
 }
 
+func TestTableEmpty(t *testing.T) {
+	var buf bytes.Buffer
+	if err := Write(&buf, "table", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := buf.String(), "AGE  DATE  AUTHOR  TAG  LOCATION  TEXT\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestTableDisplayWidth(t *testing.T) {
+	row := func(author, file, text string) Row {
+		return Row{
+			File: file, Line: 1, Tag: "TODO", Text: text, Author: author,
+			Date: "2024-06-01", Age: 400 * age.Day,
+		}
+	}
+	var buf bytes.Buffer
+	rows := []Row{
+		row("Ann", "a.go", "one"),
+		row("王伟", "b.go", "two"),
+		row("e\u0301", "c.go", "three"),
+	}
+	if err := Write(&buf, "table", rows); err != nil {
+		t.Fatal(err)
+	}
+	want := "" +
+		"AGE     DATE        AUTHOR  TAG   LOCATION  TEXT\n" +
+		"1y 1mo  2024-06-01  Ann     TODO  a.go:1    one\n" +
+		"1y 1mo  2024-06-01  王伟    TODO  b.go:1    two\n" +
+		"1y 1mo  2024-06-01  e\u0301       TODO  c.go:1    three\n"
+	if got := buf.String(); got != want {
+		t.Errorf("table output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestTableStripsControls(t *testing.T) {
 	text := "bell\x07 and\x1b[0m esc\u2028line"
 	rows := []Row{{
