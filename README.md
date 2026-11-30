@@ -108,7 +108,9 @@ its text:
 `TODOS`, `todo`, `TODO_LIST` and a tag that is itself a quoted string, such
 as `[]string{"TODO"}` or `“TODO”`, are not markers. Letters and digits
 outside ASCII count as part of the word too, so `ÄTODO` and `TODO²` are not
-markers either. Only the first marker on a line is reported.
+markers either. A fullwidth colon (`：`) and fullwidth parentheses
+(`TODO（sam）`) count the same as the ASCII ones. Only the first marker on a
+line is reported.
 
 ## Output
 

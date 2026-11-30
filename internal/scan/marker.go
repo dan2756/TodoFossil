@@ -26,8 +26,9 @@ type Matcher struct {
 }
 
 var (
-	validTag = regexp.MustCompile(`^\w+$`)
-	ownerRE  = regexp.MustCompile(`^\(([^()]*)\)`)
+	validTag    = regexp.MustCompile(`^\w+$`)
+	ownerRE     = regexp.MustCompile(`^\(([^()]*)\)`)
+	ownerFullRE = regexp.MustCompile(`^（([^（）]*)）`)
 )
 
 // commentClosers are stripped from the end of a marker's text.
@@ -63,9 +64,11 @@ func NewMatcher(tags []string) (*Matcher, error) {
 
 // Find returns the first marker on line, if any. A marker is a tag as a
 // whole word, optionally followed by "(owner)" and a colon; its text is the
-// rest of the line. Letters, digits and combining marks outside ASCII are
-// part of the word, so "ÄTODO" is not a marker. A tag that is itself a
-// quoted string, as in []string{"TODO"} or “TODO”, is not a marker.
+// rest of the line. The parentheses and the colon may be the fullwidth forms
+// （ ） and ：, which an IME writes in place of the ASCII ones. Letters,
+// digits and combining marks outside ASCII are part of the word, so "ÄTODO"
+// is not a marker. A tag that is itself a quoted string, as in
+// []string{"TODO"} or “TODO”, is not a marker.
 func (m *Matcher) Find(line string) (Match, bool) {
 	for _, loc := range m.re.FindAllStringIndex(line, -1) {
 		start, end := loc[0], loc[1]
@@ -74,9 +77,9 @@ func (m *Matcher) Find(line string) (Match, bool) {
 		}
 		match := Match{Tag: line[start:end]}
 		rest := line[end:]
-		if sm := ownerRE.FindStringSubmatch(rest); sm != nil {
-			match.Owner = strings.TrimSpace(sm[1])
-			rest = rest[len(sm[0]):]
+		if owner, after, ok := splitOwner(rest); ok {
+			match.Owner = owner
+			rest = after
 		}
 		match.Text = cleanText(line[:start], rest)
 		return match, true
@@ -154,10 +157,23 @@ func cleanText(before, s string) string {
 	}
 	if t, ok := strings.CutPrefix(s, ":"); ok {
 		s = t
+	} else if t, ok := strings.CutPrefix(s, "："); ok {
+		s = t
 	} else if t, ok := strings.CutPrefix(s, "- "); ok {
 		s = t
 	}
 	return strings.TrimSpace(s)
+}
+
+// splitOwner parses a parenthetical owner glued to the tag. ASCII and
+// fullwidth parentheses are both accepted; a mismatched pair is left as text.
+func splitOwner(rest string) (owner, after string, ok bool) {
+	for _, re := range [2]*regexp.Regexp{ownerRE, ownerFullRE} {
+		if sm := re.FindStringSubmatch(rest); sm != nil {
+			return strings.TrimSpace(sm[1]), rest[len(sm[0]):], true
+		}
+	}
+	return "", rest, false
 }
 
 // closerApplies reports whether a trailing closer belongs to a comment that
