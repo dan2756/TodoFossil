@@ -58,6 +58,14 @@ func HasHead(dir string) bool {
 	return err == nil
 }
 
+// Shallow reports whether dir is a shallow clone. Blame in a shallow clone
+// stops at the boundary commit, so a line can look as new as that commit
+// even when it is older. A git that cannot answer is treated as not shallow.
+func Shallow(dir string) bool {
+	out, err := Run(dir, "rev-parse", "--is-shallow-repository")
+	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
 // LsFiles returns the tracked files under dir, relative to dir. When paths
 // are given, only files matching those pathspecs are returned, and a
 // pathspec that matches nothing is an error.

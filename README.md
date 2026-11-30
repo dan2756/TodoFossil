@@ -179,7 +179,8 @@ $ echo $?
 `--limit` only shortens the listing; the check still sees every marker.
 Check out the full history in CI (for example `fetch-depth: 0` with
 `actions/checkout`), or every line will be blamed on the shallow boundary
-commit and look as new as that commit.
+commit and look as new as that commit. A shallow repository prints a
+warning on stderr; the exit status is unchanged.
 
 ## Exit status
 

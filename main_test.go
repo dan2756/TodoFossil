@@ -446,6 +446,46 @@ func TestBlameFailureSkipsFile(t *testing.T) {
 	}
 }
 
+func TestShallowCloneWarns(t *testing.T) {
+	r := newRepo(t)
+	r.write("a.go", "// TODO: old\n")
+	r.commit("2020-01-01T00:00:00+0000", "Old Author", "old@example.com", "old")
+	r.write("a.go", "// TODO: old\n// TODO: new\n")
+	r.commit("2025-06-01T00:00:00+0000", "New Author", "new@example.com", "new")
+
+	full := r.rows("--sort", "file")
+	if len(full) != 2 || full[0].Author != "Old Author" || full[0].Date != "2020-01-01" || full[1].Author != "New Author" {
+		t.Fatalf("full history = %+v", full)
+	}
+
+	shallow := t.TempDir()
+	cmd := exec.Command("git", "clone", "-q", "--depth", "1", "file://"+r.dir, shallow)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, out)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"-C", shallow, "--format", "json", "--sort", "file"}, &out, &errOut, testNow)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	const wantWarn = "todo-age: warning: shallow repository; ages stop at the clone boundary and can look newer than they are\n"
+	if errOut.String() != wantWarn {
+		t.Fatalf("stderr %q; want %q", errOut.String(), wantWarn)
+	}
+	var rows []report.Row
+	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2", len(rows))
+	}
+	for _, row := range rows {
+		if row.Author != "New Author" || row.Date != "2025-06-01" {
+			t.Fatalf("row = %+v; a depth-1 clone blames every line on the tip", row)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	notRepo := t.TempDir()
 	// Do not let git find a repository above the temp dir.
