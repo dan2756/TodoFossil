@@ -41,6 +41,9 @@ func collect(opts scanOptions, now time.Time, warn io.Writer) ([]report.Row, err
 	files = slices.DeleteFunc(files, opts.exclude.Match)
 	// Before the first commit there is nothing to blame against.
 	hasHead := git.HasHead(dir)
+	if git.Shallow(dir) {
+		fmt.Fprintf(warn, "todo-age: warning: shallow repository; ages stop at the clone boundary and can look newer than they are\n")
+	}
 
 	results := make([]fileResult, len(files))
 	next := make(chan int)
