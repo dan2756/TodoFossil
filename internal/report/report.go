@@ -171,29 +171,6 @@ func runeWidth(r rune) int {
 	return 1
 }
 
-// isWide reports whether r has East Asian width Wide or Fullwidth.
-func isWide(r rune) bool {
-	switch {
-	case r >= 0x1100 && r <= 0x115F,
-		r == 0x2329 || r == 0x232A,
-		r >= 0x2E80 && r <= 0x303E,
-		r >= 0x3040 && r <= 0x3247,
-		r >= 0x3250 && r <= 0x4DBF,
-		r >= 0x4E00 && r <= 0xA4CF,
-		r >= 0xA960 && r <= 0xA97C,
-		r >= 0xAC00 && r <= 0xD7A3,
-		r >= 0xF900 && r <= 0xFAFF,
-		r >= 0xFE10 && r <= 0xFE19,
-		r >= 0xFE30 && r <= 0xFE6F,
-		r >= 0xFF01 && r <= 0xFF60,
-		r >= 0xFFE0 && r <= 0xFFE6,
-		r >= 0x20000 && r <= 0x3FFFD:
-		return true
-	default:
-		return false
-	}
-}
-
 // cell keeps tabs, newlines and other control characters in a value from
 // breaking table columns or emitting a terminal escape. Line and paragraph
 // separators and bidi controls are not control characters, but they break a

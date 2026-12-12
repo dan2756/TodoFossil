@@ -143,6 +143,53 @@ func TestTableDisplayWidth(t *testing.T) {
 	}
 }
 
+func TestRuneWidth(t *testing.T) {
+	tests := []struct {
+		r    rune
+		want int
+	}{
+		{'a', 1},
+		{'王', 2},
+		{'！', 2}, // fullwidth
+		{'｡', 1}, // halfwidth
+		{'€', 1}, // ambiguous
+		{'😀', 2},
+		{'🚀', 2},
+		{'⭐', 2},
+		{'\u3000', 2}, // ideographic space
+		{'\u0301', 0}, // combining acute
+		{'\u200D', 0}, // zero-width joiner
+		{'\u2E80', 2}, // CJK radical, start of a wide run
+		{'\u2E9A', 1}, // unassigned hole that is not wide
+		{'\uFE53', 1}, // unassigned hole inside the fullwidth forms
+		{'\uFF60', 2}, // last fullwidth form before halfwidth
+		{'\uFF61', 1}, // first halfwidth form
+	}
+	for _, tt := range tests {
+		if got := runeWidth(tt.r); got != tt.want {
+			t.Errorf("runeWidth(U+%04X) = %d, want %d", tt.r, got, tt.want)
+		}
+	}
+}
+
+func TestEmojiColumnAligns(t *testing.T) {
+	rows := []Row{
+		{File: "a.go", Line: 1, Tag: "TODO", Text: "x", Author: "Ab", Date: "2024-06-01", Age: 400 * age.Day},
+		{File: "a.go", Line: 2, Tag: "TODO", Text: "x", Author: "🚀", Date: "2024-06-01", Age: 400 * age.Day},
+	}
+	var buf bytes.Buffer
+	if err := Write(&buf, "table", rows); err != nil {
+		t.Fatal(err)
+	}
+	want := "" +
+		"AGE     DATE        AUTHOR  TAG   LOCATION  TEXT\n" +
+		"1y 1mo  2024-06-01  Ab      TODO  a.go:1    x\n" +
+		"1y 1mo  2024-06-01  🚀      TODO  a.go:2    x\n"
+	if got := buf.String(); got != want {
+		t.Errorf("table output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestTableStripsControls(t *testing.T) {
 	text := "bell\x07 and\x1b[0m esc\u2028line"
 	rows := []Row{{
