@@ -69,7 +69,7 @@ func NewMatcher(tags []string) (*Matcher, error) {
 // ones. Letters,
 // digits and combining marks outside ASCII are part of the word, so "ÄTODO"
 // is not a marker. A tag that is itself a quoted string, as in
-// []string{"TODO"} or “TODO”, is not a marker.
+// []string{"TODO"}, “TODO” or ＂TODO＂, is not a marker.
 func (m *Matcher) Find(line string) (Match, bool) {
 	for _, loc := range m.re.FindAllStringIndex(line, -1) {
 		start, end := loc[0], loc[1]
@@ -120,15 +120,22 @@ func wholeWord(line string, start, end int) bool {
 }
 
 // quotePairs maps an opening quote to the quote that closes it.
-// Straight quotes, backticks, curly quotes and guillemets all count, so a
-// tag wrapped as "TODO" or “TODO” is not a marker.
+// Straight quotes, backticks, curly quotes, guillemets and the fullwidth
+// forms an IME writes all count, so a tag wrapped as "TODO", “TODO” or
+// ＂TODO＂ is not a marker. A low-9 quote („ “ or ‚ ‘) closes with the curly
+// quote facing it.
 var quotePairs = map[rune]rune{
-	'"':  '"',
-	'\'': '\'',
-	'`':  '`',
-	'“':  '”',
-	'‘':  '’',
-	'«':  '»',
+	'"':      '"',
+	'\'':     '\'',
+	'`':      '`',
+	'“':      '”',
+	'‘':      '’',
+	'«':      '»',
+	'‹':      '›',
+	'„':      '“', // U+201E closes with U+201C
+	'‚':      '‘', // U+201A closes with U+2018
+	'\uFF02': '\uFF02',
+	'\uFF07': '\uFF07',
 }
 
 // quoted reports whether line[start:end] is wrapped in a matching quote pair.
