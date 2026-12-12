@@ -68,7 +68,8 @@ func NewMatcher(tags []string) (*Matcher, error) {
 // fullwidth forms （ ）, ： and －, which an IME writes in place of the ASCII
 // ones. Letters,
 // digits and combining marks outside ASCII are part of the word, so "ÄTODO"
-// is not a marker. A tag that is itself a quoted string, as in
+// is not a marker. So is an apostrophe followed by a letter, as in "TODO's".
+// A tag that is itself a quoted string, as in
 // []string{"TODO"}, “TODO” or ＂TODO＂, is not a marker.
 func (m *Matcher) Find(line string) (Match, bool) {
 	for _, loc := range m.re.FindAllStringIndex(line, -1) {
@@ -103,6 +104,8 @@ func identRune(r rune) bool {
 
 // wholeWord reports whether line[start:end] is bounded by a word break,
 // counting Unicode letters, digits and combining marks as part of the word.
+// An apostrophe followed by a letter is part of the word too, so "TODO's"
+// and "TODO’s" are not markers.
 func wholeWord(line string, start, end int) bool {
 	if start > 0 {
 		r, _ := utf8.DecodeLastRuneInString(line[:start])
@@ -111,12 +114,23 @@ func wholeWord(line string, start, end int) bool {
 		}
 	}
 	if end < len(line) {
-		r, _ := utf8.DecodeRuneInString(line[end:])
-		if identRune(r) {
+		r, size := utf8.DecodeRuneInString(line[end:])
+		if identRune(r) || cliticSuffix(r, line[end+size:]) {
 			return false
 		}
 	}
 	return true
+}
+
+// cliticSuffix reports whether r is an apostrophe introducing a letter,
+// as in "TODO's" or "TODO’s". The fullwidth apostrophe counts too, since
+// an IME writes it in place of "'".
+func cliticSuffix(r rune, rest string) bool {
+	if r != '\'' && r != '\u2019' && r != '\uFF07' {
+		return false
+	}
+	next, _ := utf8.DecodeRuneInString(rest)
+	return unicode.IsLetter(next)
 }
 
 // quotePairs maps an opening quote to the quote that closes it.
