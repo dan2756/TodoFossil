@@ -64,8 +64,9 @@ func NewMatcher(tags []string) (*Matcher, error) {
 
 // Find returns the first marker on line, if any. A marker is a tag as a
 // whole word, optionally followed by "(owner)" and a colon; its text is the
-// rest of the line. The parentheses and the colon may be the fullwidth forms
-// （ ） and ：, which an IME writes in place of the ASCII ones. Letters,
+// rest of the line. The parentheses, the colon and the dash may be the
+// fullwidth forms （ ）, ： and －, which an IME writes in place of the ASCII
+// ones. Letters,
 // digits and combining marks outside ASCII are part of the word, so "ÄTODO"
 // is not a marker. A tag that is itself a quoted string, as in
 // []string{"TODO"} or “TODO”, is not a marker.
@@ -159,10 +160,27 @@ func cleanText(before, s string) string {
 		s = t
 	} else if t, ok := strings.CutPrefix(s, "："); ok {
 		s = t
-	} else if t, ok := strings.CutPrefix(s, "- "); ok {
+	} else if t, ok := cutDash(s); ok {
 		s = t
 	}
 	return strings.TrimSpace(s)
+}
+
+// cutDash strips a dash used as a separator. The dash may be "-" or the
+// fullwidth hyphen "－" (U+FF0D); the space after it may be any Unicode
+// space. A dash glued to the next word, as in "TODO-list", is left alone.
+func cutDash(s string) (string, bool) {
+	for _, dash := range []string{"-", "\uFF0D"} {
+		t, ok := strings.CutPrefix(s, dash)
+		if !ok {
+			continue
+		}
+		trimmed := strings.TrimLeftFunc(t, unicode.IsSpace)
+		if len(trimmed) < len(t) {
+			return trimmed, true
+		}
+	}
+	return "", false
 }
 
 // splitOwner parses a parenthetical owner glued to the tag. ASCII and
