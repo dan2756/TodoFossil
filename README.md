@@ -105,10 +105,11 @@ its text:
 | `/* HACK until the v2 client ships */` | `HACK` | | `until the v2 client ships` |
 | `<!-- XXX - remove before launch -->` | `XXX` | | `remove before launch` |
 
-`TODOS`, `TODO's`, `todo`, `TODO_LIST` and a tag that is itself a quoted
+`TODOS`, `TODO's`, `todo`, `TODO_LIST`, `TODO＿LIST` and a tag that is itself a quoted
 string, such as `[]string{"TODO"}`, `“TODO”`, `「TODO」` or `＂TODO＂`, are not markers.
-Letters and digits outside ASCII count as part of the word too, so `ÄTODO`
-and `TODO²` are not markers either. A fullwidth colon (`：`), fullwidth parentheses
+Letters, digits and connector punctuation outside ASCII count as part of the
+word too, so `ÄTODO`, `TODO²` and a tag glued to a fullwidth underscore are
+not markers either. A fullwidth colon (`：`), fullwidth parentheses
 (`TODO（sam）`) and a fullwidth hyphen (`－`) count the same as the ASCII
 ones. Only the first marker on a line is reported.
 
