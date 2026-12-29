@@ -71,7 +71,7 @@ func NewMatcher(tags []string) (*Matcher, error) {
 // of the word, so "ÄTODO" and "TODO＿LIST" are not markers. So is an
 // apostrophe followed by a letter, as in "TODO's".
 // A tag that is itself a quoted string, as in
-// []string{"TODO"}, “TODO”, 「TODO」 or ＂TODO＂, is not a marker.
+// []string{"TODO"}, “TODO”, 「TODO」, 〝TODO〞 or ＂TODO＂, is not a marker.
 func (m *Matcher) Find(line string) (Match, bool) {
 	for _, loc := range m.re.FindAllStringIndex(line, -1) {
 		start, end := loc[0], loc[1]
@@ -135,29 +135,34 @@ func cliticSuffix(r rune, rest string) bool {
 	return unicode.IsLetter(next)
 }
 
-// quotePairs maps an opening quote to the quote that closes it.
-// Straight quotes, backticks, curly quotes, guillemets, CJK corner quotes
-// and the fullwidth forms an IME writes all count, so a tag wrapped as
-// "TODO", “TODO”, 「TODO」 or ＂TODO＂ is not a marker. A low-9 quote („ “ or
-// ‚ ‘) closes with the curly quote facing it. Halfwidth and vertical
-// presentation forms of the corner quotes count too.
-var quotePairs = map[rune]rune{
-	'"':      '"',
-	'\'':     '\'',
-	'`':      '`',
-	'“':      '”',
-	'‘':      '’',
-	'«':      '»',
-	'‹':      '›',
-	'„':      '“', // U+201E closes with U+201C
-	'‚':      '‘', // U+201A closes with U+2018
-	'「':      '」',
-	'『':      '』',
-	'\uFF02': '\uFF02',
-	'\uFF07': '\uFF07',
-	'｢':      '｣', // U+FF62 U+FF63 halfwidth corner quotes
-	'﹁':      '﹂', // U+FE41 U+FE42 vertical corner quotes
-	'﹃':      '﹄', // U+FE43 U+FE44 vertical white corner quotes
+// quotePairs maps an opening quote to the quotes that may close it.
+// Straight quotes, backticks, curly quotes, guillemets, CJK corner quotes,
+// CJK prime quotes and the fullwidth forms an IME writes all count, so a
+// tag wrapped as "TODO", “TODO”, 「TODO」, 〝TODO〞 or ＂TODO＂ is not a marker.
+// A low-9 quote („ “ or ‚ ‘) closes with the curly quote facing it. A
+// reversed-9 quote (‟ or ‛) closes with the curly quote facing it. A prime
+// quote 〝 closes with 〞 or 〟. Halfwidth and vertical presentation forms of
+// the corner quotes count too.
+var quotePairs = map[rune]string{
+	'"':      `"`,
+	'\'':     `'`,
+	'`':      "`",
+	'“':      "”",
+	'‘':      "’",
+	'«':      "»",
+	'‹':      "›",
+	'„':      "“", // U+201E closes with U+201C
+	'‚':      "‘", // U+201A closes with U+2018
+	'‟':      "”", // U+201F closes with U+201D
+	'‛':      "’", // U+201B closes with U+2019
+	'「':      "」",
+	'『':      "』",
+	'〝':      "〞〟", // U+301D closes with U+301E or U+301F
+	'\uFF02': "\uFF02",
+	'\uFF07': "\uFF07",
+	'｢':      "｣", // U+FF62 U+FF63 halfwidth corner quotes
+	'﹁':      "﹂", // U+FE41 U+FE42 vertical corner quotes
+	'﹃':      "﹄", // U+FE43 U+FE44 vertical white corner quotes
 }
 
 // quoted reports whether line[start:end] is wrapped in a matching quote pair.
@@ -167,8 +172,8 @@ func quoted(line string, start, end int) bool {
 	}
 	prev, _ := utf8.DecodeLastRuneInString(line[:start])
 	next, _ := utf8.DecodeRuneInString(line[end:])
-	closer, ok := quotePairs[prev]
-	return ok && next == closer
+	closers, ok := quotePairs[prev]
+	return ok && strings.ContainsRune(closers, next)
 }
 
 // cleanText strips the separator between a marker and its text, and a
