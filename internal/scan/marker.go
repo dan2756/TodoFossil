@@ -67,8 +67,9 @@ func NewMatcher(tags []string) (*Matcher, error) {
 // rest of the line. The parentheses, the colon and the dash may be the
 // fullwidth forms （ ）, ： and －, which an IME writes in place of the ASCII
 // ones. Letters,
-// digits and combining marks outside ASCII are part of the word, so "ÄTODO"
-// is not a marker. So is an apostrophe followed by a letter, as in "TODO's".
+// digits, combining marks and connector punctuation outside ASCII are part
+// of the word, so "ÄTODO" and "TODO＿LIST" are not markers. So is an
+// apostrophe followed by a letter, as in "TODO's".
 // A tag that is itself a quoted string, as in
 // []string{"TODO"}, “TODO”, 「TODO」 or ＂TODO＂, is not a marker.
 func (m *Matcher) Find(line string) (Match, bool) {
@@ -96,16 +97,17 @@ func (m *Matcher) mayContain(data []byte) bool {
 }
 
 // identRune reports whether r continues a word. The matcher's \b is
-// ASCII-only, so without this a tag glued to a non-ASCII letter or digit
-// would look like a whole word.
+// ASCII-only, so without this a tag glued to a non-ASCII letter, digit or
+// connector would look like a whole word. Connector punctuation includes
+// the underscore and the fullwidth low line an IME writes in its place.
 func identRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.M, r) || r == '_'
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.M, r) || unicode.Is(unicode.Pc, r)
 }
 
 // wholeWord reports whether line[start:end] is bounded by a word break,
-// counting Unicode letters, digits and combining marks as part of the word.
-// An apostrophe followed by a letter is part of the word too, so "TODO's"
-// and "TODO’s" are not markers.
+// counting Unicode letters, digits, combining marks and connector
+// punctuation as part of the word. An apostrophe followed by a letter is
+// part of the word too, so "TODO's" and "TODO’s" are not markers.
 func wholeWord(line string, start, end int) bool {
 	if start > 0 {
 		r, _ := utf8.DecodeLastRuneInString(line[:start])
