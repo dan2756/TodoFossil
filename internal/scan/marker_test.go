@@ -77,6 +77,10 @@ func TestFind(t *testing.T) {
 		{"// see \u2039XXX\u203A here", Match{}, false},
 		{"// see 「TODO」 here", Match{}, false},
 		{"// see 『FIXME』 here", Match{}, false},
+		{"// see 〝TODO〞 here", Match{}, false},
+		{"// see 〝FIXME〟 here", Match{}, false},
+		{"// see ‟TODO” here", Match{}, false},
+		{"// see ‛XXX’ here", Match{}, false},
 		{"// see ｢XXX｣ here", Match{}, false},
 		{"// see ﹁TODO﹂ here", Match{}, false},
 		{"// see ﹃HACK﹄ here", Match{}, false},
@@ -84,8 +88,11 @@ func TestFind(t *testing.T) {
 		{"// “TODO” then TODO: real", Match{"TODO", "", "real"}, true},
 		{"// 「TODO」 then TODO: real", Match{"TODO", "", "real"}, true},
 		{"// 『FIXME』 then FIXME: real", Match{"FIXME", "", "real"}, true},
+		{"// 〝TODO〞 then TODO: real", Match{"TODO", "", "real"}, true},
+		{"// ‟HACK” then HACK: real", Match{"HACK", "", "real"}, true},
 		{"// “TODO: inside quotes”", Match{"TODO", "", "inside quotes”"}, true},
 		{"// 「TODO: inside quotes」", Match{"TODO", "", "inside quotes」"}, true},
+		{"// 〝TODO: inside quotes〞", Match{"TODO", "", "inside quotes〞"}, true},
 		{"", Match{}, false},
 	}
 	for _, tt := range tests {
